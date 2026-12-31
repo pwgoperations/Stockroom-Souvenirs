@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Stockroom Souvenirs</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#5C4214">
+<meta name="theme-color" content="#6E3F1E">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +14,7 @@
   :root{
     --ui-scale:1;
     --paper:#F3EFE6; --paper-raised:#FBF9F4; --ink:#25241F; --ink-soft:#6B655A;
-    --line:#DAD3C2; --thread:#8A6420; --thread-dark:#5C4214;
+    --line:#DAD3C2; --thread:#9C5A2B; --thread-dark:#6E3F1E;
     --ok:#4C7A5D; --ok-bg:#E4EEE6; --low:#C2801F; --low-bg:#F7E9D3;
     --restock:#AE4239; --restock-bg:#F5DEDA;
   }
@@ -80,7 +80,7 @@
     50%{opacity:0.7; transform:rotate(-8deg) scale(0.94);}
   }
   .brand-text .name{font-size:13px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;line-height:1.1;}
-  .brand-text .sync{font-size:9.5px;color:#EAD9B0;letter-spacing:0.5px;}
+  .brand-text .sync{font-size:9.5px;color:#F0DAC6;letter-spacing:0.5px;}
   .top-actions{display:flex;align-items:center;gap:8px;justify-self:end;}
   .top-btn{
     background:rgba(255,255,255,0.10); border:1.5px solid rgba(255,255,255,0.28); color:#fff;
@@ -150,7 +150,7 @@
      Storage list to check against, so it's skipped there too. */
   .side-cat.storage-alert:not(.active){
     color:var(--thread);
-    text-shadow:0 0 6px rgba(138,100,32,0.85), 0 0 14px rgba(138,100,32,0.55);
+    text-shadow:0 0 6px rgba(156,90,43,0.85), 0 0 14px rgba(156,90,43,0.55);
   }
   /* Static (non-clickable) header sitting where the old "All" tab used to
      be — just labels the list below it, doesn't filter anything. */
@@ -1143,6 +1143,7 @@ function displaySizesForType(type){
   return REDUCED_SIZE_TYPES.includes(type) ? SIZES.slice(0, 5) : SIZES;
 }
 
+const TYPE_ORDER_REV = 2; // 2 = the default sidebar order became alphabetical. Must stay above loadState().
 let state = loadState();
 applyHandoffSettings();
 function applyUiScale(){
@@ -1155,11 +1156,11 @@ let locationFilter = (state.deviceLocation && state.deviceLocation !== 'All') ? 
 let categoryFilter = 'Jewelry'; // sidebar's "All" tab is gone — app always opens on the first type
 let sidebarEditMode = false;
 let editFilter = 'all'; // 'all' | 'active' | 'inactive' — Edit tab only
-const FIXED_TYPES = ['Jewelry','Magnet','Keychain','Sticker','Snowglobe','Bottle','Mugs','Drinkware','Shotglass','Cans','Signs','Geode','Puzzle','Other'];
+const FIXED_TYPES = ['Bottle','Cans','Drinkware','Jewelry','Keychain','Magnet','Mugs','Puzzle','Rocks','Shotglass','Signs','Snowglobe','Sticker','Other']; // alphabetical with Other last: the default sidebar order and the Type dropdowns
 // Every type except Jewelry is a single-row, always-Direct type: one row per
 // Name+Location, with the type itself (Magnet, Keychain, ...) also stored in
 // the Size column — there is no size list and no Min Count grid.
-const SINGLE_ROW_TYPES = ['Magnet','Keychain','Sticker','Snowglobe','Bottle','Mugs','Drinkware','Shotglass','Cans','Signs','Geode','Puzzle','Other'];
+const SINGLE_ROW_TYPES = ['Bottle','Cans','Drinkware','Keychain','Magnet','Mugs','Puzzle','Rocks','Shotglass','Signs','Snowglobe','Sticker','Other'];
 function isSingleRowType(type){ return SINGLE_ROW_TYPES.includes(type); }
 // New items only — the entered name gets this Type's prefix stuck on the
 // front automatically (space included, so it doesn't run into the rest of
@@ -1168,7 +1169,7 @@ function isSingleRowType(type){ return SINGLE_ROW_TYPES.includes(type); }
 // or changes a prefix — whatever's already in the Name field is left
 // exactly as typed.
 const TYPE_NAME_PREFIX = {
-  'Magnet':'S. ', 'Keychain':'S. ', 'Sticker':'S. ', 'Snowglobe':'S. ', 'Bottle':'S. ', 'Mugs':'S. ', 'Drinkware':'S. ', 'Shotglass':'S. ', 'Cans':'S. ', 'Signs':'S. ', 'Geode':'S. ', 'Puzzle':'S. ', 'Other':'S. '
+  'Magnet':'S. ', 'Keychain':'S. ', 'Sticker':'S. ', 'Snowglobe':'S. ', 'Bottle':'S. ', 'Mugs':'S. ', 'Drinkware':'S. ', 'Shotglass':'S. ', 'Cans':'S. ', 'Signs':'S. ', 'Rocks':'S. ', 'Puzzle':'S. ', 'Other':'S. '
 };
 function prefixedItemName(name, type){
   const prefix = TYPE_NAME_PREFIX[type];
@@ -1235,7 +1236,7 @@ const TRANSLATIONS = {
     fieldName:'Name', fieldType:'Type', fieldLocation:'Location', chooseEllipsis:'Choose…',
     fieldSizesCheck:'Sizes check (minimum on display)', upload:'Upload', pickLocationFirstHint:'Select a location above to enter sizes for it.',
     fieldPriceSizesLabel:'Price & Sizes', fieldPrice:'Price', fieldSizesToggle:'Available Sizes', pickHoodieSize:'Select at least one size',
-    fieldSubtype:'Subtype', subtypeNotSet:'Not set',
+    fieldSubtype:'Subtype', subtypeOther:'Other',
     fieldSouvenirSubtype:'Subtype',
     addItem:'Add item', save:'Save', enterName:'Enter a name', chooseType:'Choose a type', pickLocation:'Pick at least one location', duplicateItemError:'An item with this name and type already exists',
     adding:'Adding…', itemAdded:'Item added', addFailed:'Add failed: ', saving:'Saving…', saved:'Saved', saveFailed:'Save failed: ', unknownError:'unknown error',
@@ -1290,7 +1291,7 @@ const TRANSLATIONS = {
     fieldName:'이름', fieldType:'종류', fieldLocation:'매장', chooseEllipsis:'선택…',
     fieldSizesCheck:'사이즈 확인 (진열 최소 수량)', upload:'업로드', pickLocationFirstHint:'위에서 매장을 선택하면 해당 매장의 사이즈를 입력할 수 있습니다.',
     fieldPriceSizesLabel:'가격 및 사이즈', fieldPrice:'가격', fieldSizesToggle:'판매 가능한 사이즈', pickHoodieSize:'사이즈를 하나 이상 선택하세요',
-    fieldSubtype:'하위 종류', subtypeNotSet:'미지정',
+    fieldSubtype:'하위 종류', subtypeOther:'기타',
     fieldSouvenirSubtype:'하위 유형',
     addItem:'품목 추가', save:'저장', enterName:'이름을 입력하세요', chooseType:'종류를 선택하세요', pickLocation:'매장을 하나 이상 선택하세요', duplicateItemError:'같은 이름과 종류의 품목이 이미 존재합니다',
     adding:'추가 중…', itemAdded:'품목이 추가되었습니다', addFailed:'추가 실패: ', saving:'저장 중…', saved:'저장됨', saveFailed:'저장 실패: ', unknownError:'알 수 없는 오류',
@@ -1395,7 +1396,16 @@ function isRequested(key){
 }
 let checkedFilter = 'all'; // 'all' | 'checked' | 'unchecked' — Display tab only
 let subtypeFilter = 'all'; // 'all' | SUBTYPE_NONE | a subtype — resets whenever the sidebar type changes
-const SUBTYPE_NONE = '__none__';
+const SUBTYPE_NONE = '__none__'; // the "Other" choice in the filter: items with no specific subtype (r.Size is '')
+function byName(a,b){ return String(a).localeCompare(String(b), undefined, {numeric:true, sensitivity:'base'}); } // A-Z, and 2 oz before 11 oz
+// Size words run small to large and come before everything else; the rest is A-Z.
+const SIZE_WORD_RANK = {};
+[['xxs','2xs','xxsmall','extraextrasmall'],['xs','xsmall','extrasmall'],['mini','tiny'],['s','sm','small'],['m','med','medium'],['l','lg','large'],['xl','xlarge','extralarge'],['xxl','2xl','xxlarge','2xlarge','extraextralarge'],['xxxl','3xl','xxxlarge','3xlarge'],['jumbo','giant']]
+  .forEach((words,i)=>words.forEach(w=>{ SIZE_WORD_RANK[w] = i; }));
+function bySubtype(a,b){
+  const rank = v=>{ const r = SIZE_WORD_RANK[String(v).toLowerCase().replace(/[\s\-_.]+/g,'')]; return r===undefined ? 99 : r; };
+  return rank(a)-rank(b) || byName(a,b);
+}
 // Type -> subtype choices, read from the sheet's "Subtypes" tab on every
 // refresh. To add one, add a row there; nothing in this file changes.
 let subtypeOptions = {};
@@ -1426,12 +1436,13 @@ function loadState(){
           s.gridColsByTab = { display:legacy, storage:legacy, resupply:legacy, edit:legacy, request:legacy };
         }
         if(!s.gridColsByTab.request) s.gridColsByTab.request = 4; // added for the Hoodie Request tab — older saved states won't have this key yet
+        if(s.typeOrderRev!==TYPE_ORDER_REV){ s.typeOrder = null; s.typeOrderRev = TYPE_ORDER_REV; } // once per device; orders dragged after this are kept
         if(!Array.isArray(s.typeOrder)) s.typeOrder = null; // per-device sidebar type order, set via drag handle; null = default FIXED_TYPES order
         return s;
       }
     }
   }catch(e){}
-  return { apiUrl: DEFAULT_API_URL, uiScale: 1, defaultTab: 'display', gridColsByTab: { display:4, storage:4, resupply:4, edit:4, request:4 }, typeOrder: null }; // falls back to the baked-in URL if nothing saved (or it got cleared)
+  return { apiUrl: DEFAULT_API_URL, uiScale: 1, defaultTab: 'display', gridColsByTab: { display:4, storage:4, resupply:4, edit:4, request:4 }, typeOrder: null, typeOrderRev: TYPE_ORDER_REV }; // falls back to the baked-in URL if nothing saved (or it got cleared)
 }
 function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 
@@ -1451,7 +1462,7 @@ function applyHandoffSettings(){
       if(v >= 1 && v <= 12) state.gridColsByTab[k] = v;
     });
   }
-  if(Array.isArray(hs.typeOrder)) state.typeOrder = hs.typeOrder.filter(x=>typeof x === 'string');
+  // The old app's sidebar order is not carried over: it lists different types.
   try{ saveState(); }catch(e){}
   window.__handoffSettings = null;
 }
@@ -1483,7 +1494,7 @@ function showDeviceBlockedScreen(){
         <div style="font-family:'Oswald',system-ui,sans-serif; font-weight:700; font-size:20px; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; color:#25241F;">Device Not Approved</div>
         <p style="color:#6B655A; font-size:14px; line-height:1.6; margin:0 0 20px;">This device hasn't been approved to access Stockroom Souvenirs yet. Show this code to whoever manages the sheet — they can approve it in the "Devices" tab.</p>
         <div id="deviceTokenBox" style="background:#DAD3C2; border-radius:10px; padding:14px; font-family:monospace; font-size:13px; word-break:break-all; margin-bottom:16px; color:#25241F;">${esc(token)}</div>
-        <button id="deviceCopyBtn" style="background:#5C4214;color:#fff;border:none;border-radius:9px;padding:12px 20px;font-weight:600;font-size:14px;cursor:pointer;">Copy Code</button>
+        <button id="deviceCopyBtn" style="background:#6E3F1E;color:#fff;border:none;border-radius:9px;padding:12px 20px;font-weight:600;font-size:14px;cursor:pointer;">Copy Code</button>
         <p style="color:#6B655A; font-size:12px; line-height:1.5; margin:20px 0 0;">Once approved, just reload this page.</p>
       </div>
     </div>
@@ -1614,7 +1625,7 @@ async function refresh(showToast){
     subtypeOptions = res.subtypes||{};
     // Before subtypes existed this column repeated the type name. That means
     // "not set", unless it really is one of the type's choices.
-    rows.forEach(r=>{ if(r.Size===r.Type && !(subtypeOptions[r.Type]||[]).includes(r.Size)) r.Size = ''; });
+    rows.forEach(r=>{ if(r.Size==='Other' || (r.Size===r.Type && !(subtypeOptions[r.Type]||[]).includes(r.Size))) r.Size = ''; });
     document.getElementById('lastSync').textContent = t('synced')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     if(showToast) toast(t('refreshed'));
   }else{
@@ -1652,6 +1663,12 @@ function groupKey(r){ return r.Name+'|||'+r.Type+'|||'+r.Location+'|||'+(r.Size|
 function subtypesForType(type){
   const list = (subtypeOptions[type]||[]).slice();
   rows.forEach(r=>{ if(r.Type===type && r.Size && !list.includes(r.Size)) list.push(r.Size); });
+  return list.filter(o=>o!=='Other').sort(bySubtype);
+}
+// [value, label] pairs in the order given, with "Other" always last.
+function withOther(opts, otherValue, include){
+  const list = opts.map(o=>[o,o]);
+  if(include) list.push([otherValue, t('subtypeOther')]);
   return list;
 }
 function groupSubtype(g){ const r = Object.values(g.rows)[0]; return r ? (r.Size||'') : ''; }
@@ -1710,9 +1727,6 @@ function editFilteredRows(){
   }
   return rows.slice();
 }
-// Types that were renamed. A sidebar order saved on this device under the
-// old names keeps its positions.
-const RENAMED_TYPES = { 'Mug':'Mugs', 'Cup':'Drinkware', 'Can':'Cans', 'Sign':'Signs' };
 function categoriesList(){
   // Always the full fixed set (same list the New/Edit item dropdowns use),
   // not just whichever types currently have items — so an empty type like
@@ -1720,7 +1734,7 @@ function categoriesList(){
   // per-device, set via the sidebar's drag handle (state.typeOrder); falls
   // back to FIXED_TYPES order, and any newly-added FIXED_TYPES not yet in
   // a saved order get appended so they still show up.
-  const saved = Array.isArray(state.typeOrder) ? Array.from(new Set(state.typeOrder.map(c=>RENAMED_TYPES[c]||c))).filter(c=>FIXED_TYPES.includes(c)) : [];
+  const saved = Array.isArray(state.typeOrder) ? state.typeOrder.filter(c=>FIXED_TYPES.includes(c)) : [];
   FIXED_TYPES.forEach(c=>{ if(!saved.includes(c)) saved.push(c); });
   return saved;
 }
@@ -1997,7 +2011,7 @@ function toggleCheckedFilterButton(){
 }
 function setStorageSizeFilter(v){ storageSizeFilter=v; render(); }
 // Subtype filter: an "All" chip plus a dropdown of this type's subtypes.
-// "Not set" is offered only while some item still has no subtype. Hidden
+// "Other" is offered only while some item has no specific subtype. Hidden
 // entirely for a type with no subtypes yet.
 function subtypeFilterHtml(){
   const type = categoryFilter, opts = subtypesForType(type);
@@ -2010,8 +2024,7 @@ function subtypeFilterHtml(){
     <div class="chip storage-all-chip ${on?'':'on'}" onclick="setSubtypeFilter('all')">${t('filterAll')}</div>
     <select id="subtypeFilterSelect" class="chip request-price-select${on?' on':''}" onchange="setSubtypeFilter(this.value||'all')">
       <option value="" ${on?'':'selected'}>${t('fieldSubtype')}</option>
-      ${opts.map(o=>`<option value="${esc(o)}" ${subtypeFilter===o?'selected':''}>${esc(o)}</option>`).join('')}
-      ${hasUnset?`<option value="${SUBTYPE_NONE}" ${subtypeFilter===SUBTYPE_NONE?'selected':''}>${t('subtypeNotSet')}</option>`:''}
+      ${withOther(opts, SUBTYPE_NONE, hasUnset).map(([v,label])=>`<option value="${esc(v)}" ${subtypeFilter===v?'selected':''}>${esc(label)}</option>`).join('')}
     </select>
   </div>`;
 }
@@ -4158,8 +4171,9 @@ function hoodieSizesFieldHtml(idPrefix, price, selectedSizes){
 // Subtype dropdown in the New/Edit forms, between Name/Type and Location.
 // Hidden while the chosen type has no subtypes.
 function subtypeOptionsHtml(type, selected){
-  return `<option value="">${t('subtypeNotSet')}</option>` +
-    subtypesForType(type).map(o=>`<option value="${esc(o)}" ${o===selected?'selected':''}>${esc(o)}</option>`).join('');
+  const opts = subtypesForType(type);
+  const current = opts.includes(selected) ? selected : ''; // '' = Other, the default
+  return withOther(opts, '', true).map(([v,label])=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(label)}</option>`).join('');
 }
 function subtypeFieldHtml(formPrefix, type, selected){
   const show = !!type && subtypesForType(type).length>0;
