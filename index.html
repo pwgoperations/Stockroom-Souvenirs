@@ -371,6 +371,15 @@
   .resupply-controls{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 4px 6px;}
   .toolbar-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 4px 4px;}
   .toolbar-top .chiprow{flex:1;}
+  .toolbar-top .scale-ctrl{margin-left:auto;} /* right side, with or without a filter beside it */
+  /* Edit tab: subtype filter on the left, status button beside the scale
+     buttons. The subtype dropdown gives up width first (long names end in
+     "…"), so everything stays on one row down to about 510px. */
+  .edit-toolbar .chiprow{flex:1 1 200px; min-width:0; flex-wrap:nowrap;}
+  .edit-toolbar .chiprow > .chip{flex-shrink:0;}
+  .edit-toolbar .chiprow > select.chip{flex:0 1 auto; min-width:0; text-overflow:ellipsis;}
+  .edit-toolbar .edit-cycle-wrap{flex:none; margin-left:auto;}
+  .edit-toolbar .edit-cycle-wrap + .scale-ctrl{margin-left:0;} /* keeps the status button right beside them */
   /* Portrait-phone-only alternate toolbar layout (stacked location chips on
      the left, Rotate/scale on top-right, On Hold below them) — hidden here,
      swapped in for .resupply-toolbar-default below the phone-portrait
@@ -561,11 +570,11 @@
   }
   .sheet-actions{display:flex;gap:10px;margin-top:8px;}
   .btn{font-family:'Inter';font-weight:600;font-size:13px;border:none;border-radius:9px;padding:11px 14px;flex:1;}
-  .souvenir-request-btn{box-sizing:border-box; height:52px; padding:0 14px; font-size:30px; line-height:1;} /* fixed height: the text can be large without the button growing */
+  .btn.souvenir-request-btn{box-sizing:border-box; height:52px; padding:0 14px; font-size:22.5px; line-height:1; border-width:2px;} /* fixed height: the text can be large without the button growing */
   .btn-primary{background:var(--thread);color:#fff;}
   .btn-ghost{background:transparent;color:var(--thread);border:1.5px solid var(--thread);}
-  .btn-save,.btn-ok{background:#E1F0E5; color:#2F5B3F; border:1.5px solid var(--ok); padding:9.5px 14px;}
-  .btn-danger{background:#FAE4E1; color:#8C2F27; border:1.5px solid var(--restock); padding:9.5px 14px;}
+  .btn-save,.btn-ok{background:#C6E2CF; color:#28523A; border:1.5px solid var(--ok); padding:9.5px 14px;}
+  .btn-danger{background:#F3CBC5; color:#7F2820; border:1.5px solid var(--restock); padding:9.5px 14px;}
   .btn-confirm{background:#B7D9C2; color:#2E7D32; border:1.5px solid #2E7D32;}
   /* Display popup's Update button specifically — 1.5x the base .btn size
      (font 13px→19.5px, padding scaled to match) so it reads as a genuinely
@@ -585,6 +594,8 @@
   .btn-check-toggle.on{background:var(--thread); border-color:var(--thread); color:#fff;}
   .btn-check-toggle:active{opacity:0.75;}
   .btn-wide3{flex:3;}
+  .sheet-actions.edit-actions{gap:5px; margin-top:-2px;}
+  .edit-actions .btn{box-sizing:border-box; height:48px; padding:0 14px; font-size:16px;}
 
   .upload-box{
     border:2px dashed var(--line); border-radius:12px; height:120px;
@@ -910,11 +921,11 @@
   }
   .btn-resupply{
     width:100%; background:#B7D9C2; color:#2E7D32; border:2px solid #2E7D32;
-    font-family:'Oswald'; font-weight:700; font-size:28px; letter-spacing:0.5px; text-transform:uppercase;
+    font-family:'Inter'; font-weight:600; font-size:22.5px; line-height:41.5px; /* same text as the Request popup's button; line-height keeps this button's height */
     padding:13px 0; border-radius:11px; margin-top:14px;
   }
   /* Same font as Deactivate/Save in the Edit popup; line-height keeps the button's height */
-  .btn-resupply.btn-jewelry-update{font-family:'Inter'; font-weight:600; letter-spacing:normal; text-transform:none; line-height:41.5px;}
+  .btn-resupply.btn-jewelry-update{font-size:28px;}
   .btn-resupply:active{opacity:0.8;}
   .size-count-input{
     width:100%; text-align:center; font-weight:800; font-size:16px; border:1.5px solid var(--line);
@@ -1059,6 +1070,17 @@
   .loc-row.on .chk{background:var(--thread);border-color:var(--thread);}
   .loc-row.on{background:var(--thread);border-color:var(--thread);color:#fff;}
   .loc-row.on span{color:#fff;}
+  /* New/Edit form: tick when the location is selected, cross when it isn't */
+  #newLocPicker .loc-row,#editLocPicker .loc-row{position:relative;}
+  #newLocPicker .loc-row::after,#editLocPicker .loc-row::after{
+    content:''; position:absolute; top:4px; right:5px; width:11px; height:11px; background:currentColor; opacity:0.55;
+    -webkit-mask:var(--loc-icon) center/contain no-repeat; mask:var(--loc-icon) center/contain no-repeat;
+    --loc-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4.5' stroke-linecap='round'%3E%3Cpath d='M5 5L19 19M19 5L5 19'/%3E%3C/svg%3E");
+  }
+  #newLocPicker .loc-row.on::after,#editLocPicker .loc-row.on::after{
+    opacity:1;
+    --loc-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3 13 9 19 21 6'/%3E%3C/svg%3E");
+  }
 </style>
 </head>
 <body>
@@ -1946,8 +1968,8 @@ function render(){
   const subtypeFilterRow = (currentTab==='edit' || currentTab==='display') ? subtypeFilterHtml() : ''; // also drops a filter that no longer applies
   groups = applySubtypeFilter(groups);
   main.innerHTML = `
-    <div class="toolbar-top">
-      ${currentTab==='edit' ? editFilterChipsHtml() + subtypeFilterRow : ''}
+    <div class="toolbar-top${currentTab==='edit'?' edit-toolbar':''}">
+      ${currentTab==='edit' ? subtypeFilterRow + editFilterChipsHtml() : ''}
       ${currentTab==='display' ? (categoryFilter==='Jewelry' ? subtypeFilterRow : (usesPriceFilter(categoryFilter) ? requestFilterChipsHtml(displayPriceValues) : checkedFilterChipsHtml())) : ''}
       ${currentTab==='display' && categoryFilter!=='Jewelry' ? systemToggleHtml() : ''}
       <div class="scale-ctrl"><button class="scale-btn" onclick="adjustScale(1)">−</button><button class="scale-btn" onclick="adjustScale(-1)">+</button></div>
@@ -1997,7 +2019,7 @@ const EDIT_FILTER_CYCLE = ['all','active','inactive'];
 function editFilterChipsHtml(){
   const label = { all:t('filterAll'), active:t('filterActive'), inactive:t('filterInactive') }[editFilter];
   const stateClass = editFilter==='active' ? ' filter-checked' : editFilter==='inactive' ? ' filter-unchecked' : '';
-  return `<div class="chiprow">
+  return `<div class="chiprow edit-cycle-wrap">
     <button type="button" id="editFilterCycle" class="chip edit-cycle-chip${stateClass}" onclick="cycleEditFilter()">${label}</button>
   </div>`;
 }
@@ -3048,7 +3070,7 @@ function openWarehouseItem(key){
       </div>
       <div class="sheet-actions" style="margin-top:16px;">
         <button class="btn-check-toggle${isGroupChecked(g,'WAREHOUSE')?' on':''}" onclick="toggleCheckedAndClose('${escJs(key)}','WAREHOUSE')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 13 9.5 18.5 20 6"></polyline></svg></button>
-        <button class="btn btn-confirm btn-wide3 btn-request-submit" onclick="commitWarehouseUpdate()">${t('doneBtn')}</button>
+        <button class="btn btn-confirm btn-wide3 btn-request-submit souvenir-request-btn" onclick="commitWarehouseUpdate()">${t('doneBtn')}</button>
       </div>
     `, 'display');
     scrollSheetToBottom();
@@ -3092,7 +3114,7 @@ function openWarehouseItem(key){
     </div>
     <div class="sheet-actions" style="margin-top:16px;">
       <button class="btn-check-toggle${isGroupChecked(g,'WAREHOUSE')?' on':''}" onclick="toggleCheckedAndClose('${escJs(key)}','WAREHOUSE')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 13 9.5 18.5 20 6"></polyline></svg></button>
-      <button class="btn btn-confirm btn-wide3 btn-request-submit" onclick="commitWarehouseUpdate()">${t('doneBtn')}</button>
+      <button class="btn btn-confirm btn-wide3 btn-request-submit souvenir-request-btn" onclick="commitWarehouseUpdate()">${t('doneBtn')}</button>
     </div>
     </div>
   `, 'display');
@@ -4900,7 +4922,7 @@ function openEditGroup(key){
         </div>
       </div>
     </div>
-    <div class="sheet-actions">
+    <div class="sheet-actions edit-actions">
       ${isActive
         ? `<button class="btn btn-danger" onclick="confirmSetActive('${escJs(key)}',false)">${t('deactivate')}</button>
       <button class="btn btn-save" onclick="submitEditGroup()">${t('save')}</button>`
