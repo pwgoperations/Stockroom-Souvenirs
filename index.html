@@ -1189,7 +1189,7 @@ function applyUiScale(){
 let rows = [];              // flat rows from the sheet
 let currentTab = ['display','storage','resupply'].includes(state.defaultTab) ? state.defaultTab : 'display';
 let locationFilter = (state.deviceLocation && state.deviceLocation !== 'All') ? state.deviceLocation : 'T'; // 'T' | 'P' | 'B' — persisted per device, see pickLocationFilter. "All Locs" used to be a valid value here too, but that option's gone now — falls back to Tangle for any device that still has the old 'All' saved.
-let categoryFilter = 'Jewelry'; // sidebar's "All" tab is gone — app always opens on the first type
+let categoryFilter = 'Jewelry'; // placeholder: startOnFirstType() sets the real one before the first render
 let sidebarEditMode = false;
 let editFilter = 'all'; // 'all' | 'active' | 'inactive' — Edit tab only
 const FIXED_TYPES = ['Bottle','Cans','Drinkware','Jewelry','Keychain','Magnet','Mugs','Puzzle','Rocks','Shotglass','Signs','Snowglobe','Sticker','Other']; // alphabetical with Other last: the default sidebar order and the Type dropdowns
@@ -5400,6 +5400,16 @@ document.addEventListener('click', (e)=>{
 applyUiScale();
 applyLanguage();
 updateToastPosition();
+// Open on whichever type is first in this device's sidebar (drag to reorder
+// it in Edit), on a tab that type actually has.
+(function startOnFirstType(){
+  categoryFilter = categoriesList()[0];
+  if(categoryFilter==='Jewelry'){
+    if(currentTab==='resupply' || currentTab==='request') currentTab = 'display';
+  }else if(isDirectSystem(categoryFilter) && (currentTab==='display' || currentTab==='storage')){
+    currentTab = 'request';
+  }
+})();
 render();
 refresh(false);
 // Every open device polls on its own timer, all hitting the same Apps
