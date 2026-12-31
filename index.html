@@ -1155,11 +1155,11 @@ let locationFilter = (state.deviceLocation && state.deviceLocation !== 'All') ? 
 let categoryFilter = 'Jewelry'; // sidebar's "All" tab is gone — app always opens on the first type
 let sidebarEditMode = false;
 let editFilter = 'all'; // 'all' | 'active' | 'inactive' — Edit tab only
-const FIXED_TYPES = ['Jewelry','Magnet','Keychain','Sticker','Snowglobe','Bottle','Mug','Cup','Shotglass','Canteen','Can','Sign','Geode','Puzzle','Other'];
+const FIXED_TYPES = ['Jewelry','Magnet','Keychain','Sticker','Snowglobe','Bottle','Mugs','Drinkware','Shotglass','Cans','Signs','Geode','Puzzle','Other'];
 // Every type except Jewelry is a single-row, always-Direct type: one row per
 // Name+Location, with the type itself (Magnet, Keychain, ...) also stored in
 // the Size column — there is no size list and no Min Count grid.
-const SINGLE_ROW_TYPES = ['Magnet','Keychain','Sticker','Snowglobe','Bottle','Mug','Cup','Shotglass','Canteen','Can','Sign','Geode','Puzzle','Other'];
+const SINGLE_ROW_TYPES = ['Magnet','Keychain','Sticker','Snowglobe','Bottle','Mugs','Drinkware','Shotglass','Cans','Signs','Geode','Puzzle','Other'];
 function isSingleRowType(type){ return SINGLE_ROW_TYPES.includes(type); }
 // New items only — the entered name gets this Type's prefix stuck on the
 // front automatically (space included, so it doesn't run into the rest of
@@ -1168,7 +1168,7 @@ function isSingleRowType(type){ return SINGLE_ROW_TYPES.includes(type); }
 // or changes a prefix — whatever's already in the Name field is left
 // exactly as typed.
 const TYPE_NAME_PREFIX = {
-  'Magnet':'S. ', 'Keychain':'S. ', 'Sticker':'S. ', 'Snowglobe':'S. ', 'Bottle':'S. ', 'Mug':'S. ', 'Cup':'S. ', 'Shotglass':'S. ', 'Canteen':'S. ', 'Can':'S. ', 'Sign':'S. ', 'Geode':'S. ', 'Puzzle':'S. ', 'Other':'S. '
+  'Magnet':'S. ', 'Keychain':'S. ', 'Sticker':'S. ', 'Snowglobe':'S. ', 'Bottle':'S. ', 'Mugs':'S. ', 'Drinkware':'S. ', 'Shotglass':'S. ', 'Cans':'S. ', 'Signs':'S. ', 'Geode':'S. ', 'Puzzle':'S. ', 'Other':'S. '
 };
 function prefixedItemName(name, type){
   const prefix = TYPE_NAME_PREFIX[type];
@@ -1710,6 +1710,9 @@ function editFilteredRows(){
   }
   return rows.slice();
 }
+// Types that were renamed. A sidebar order saved on this device under the
+// old names keeps its positions.
+const RENAMED_TYPES = { 'Mug':'Mugs', 'Cup':'Drinkware', 'Can':'Cans', 'Sign':'Signs' };
 function categoriesList(){
   // Always the full fixed set (same list the New/Edit item dropdowns use),
   // not just whichever types currently have items — so an empty type like
@@ -1717,7 +1720,7 @@ function categoriesList(){
   // per-device, set via the sidebar's drag handle (state.typeOrder); falls
   // back to FIXED_TYPES order, and any newly-added FIXED_TYPES not yet in
   // a saved order get appended so they still show up.
-  const saved = Array.isArray(state.typeOrder) ? state.typeOrder.filter(c=>FIXED_TYPES.includes(c)) : [];
+  const saved = Array.isArray(state.typeOrder) ? Array.from(new Set(state.typeOrder.map(c=>RENAMED_TYPES[c]||c))).filter(c=>FIXED_TYPES.includes(c)) : [];
   FIXED_TYPES.forEach(c=>{ if(!saved.includes(c)) saved.push(c); });
   return saved;
 }
