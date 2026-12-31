@@ -356,6 +356,17 @@
     -webkit-text-stroke:1px #999; text-stroke:1px #999;
   }
 
+  .subtype-badge{
+    position:absolute; top:6px; left:6px; max-width:calc(100% - 40px); box-sizing:border-box;
+    padding:3px 9px; border-radius:7px; background:rgba(255,255,255,0.92); color:var(--thread-dark);
+    font-size:14px; font-weight:700; line-height:1.25; box-shadow:0 1px 3px rgba(0,0,0,0.18);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .field.subtype-field select{
+    height:64px; font-size:21px; font-weight:600; padding:0 16px;
+    border-width:2px; border-color:var(--thread); cursor:pointer;
+  }
+
   /* Resupply tab: per-location rows */
   .resupply-controls{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 4px 6px;}
   .toolbar-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 4px 4px;}
@@ -1224,7 +1235,7 @@ const TRANSLATIONS = {
     fieldName:'Name', fieldType:'Type', fieldLocation:'Location', chooseEllipsis:'Choose…',
     fieldSizesCheck:'Sizes check (minimum on display)', upload:'Upload', pickLocationFirstHint:'Select a location above to enter sizes for it.',
     fieldPriceSizesLabel:'Price & Sizes', fieldPrice:'Price', fieldSizesToggle:'Available Sizes', pickHoodieSize:'Select at least one size',
-    fieldJewelryStyle:'Style',
+    fieldSubtype:'Subtype', subtypeNotSet:'Not set',
     fieldSouvenirSubtype:'Subtype',
     addItem:'Add item', save:'Save', enterName:'Enter a name', chooseType:'Choose a type', pickLocation:'Pick at least one location', duplicateItemError:'An item with this name and type already exists',
     adding:'Adding…', itemAdded:'Item added', addFailed:'Add failed: ', saving:'Saving…', saved:'Saved', saveFailed:'Save failed: ', unknownError:'unknown error',
@@ -1279,7 +1290,7 @@ const TRANSLATIONS = {
     fieldName:'이름', fieldType:'종류', fieldLocation:'매장', chooseEllipsis:'선택…',
     fieldSizesCheck:'사이즈 확인 (진열 최소 수량)', upload:'업로드', pickLocationFirstHint:'위에서 매장을 선택하면 해당 매장의 사이즈를 입력할 수 있습니다.',
     fieldPriceSizesLabel:'가격 및 사이즈', fieldPrice:'가격', fieldSizesToggle:'판매 가능한 사이즈', pickHoodieSize:'사이즈를 하나 이상 선택하세요',
-    fieldJewelryStyle:'종류',
+    fieldSubtype:'하위 종류', subtypeNotSet:'미지정',
     fieldSouvenirSubtype:'하위 유형',
     addItem:'품목 추가', save:'저장', enterName:'이름을 입력하세요', chooseType:'종류를 선택하세요', pickLocation:'매장을 하나 이상 선택하세요', duplicateItemError:'같은 이름과 종류의 품목이 이미 존재합니다',
     adding:'추가 중…', itemAdded:'품목이 추가되었습니다', addFailed:'추가 실패: ', saving:'저장 중…', saved:'저장됨', saveFailed:'저장 실패: ', unknownError:'알 수 없는 오류',
@@ -1383,7 +1394,11 @@ function isRequested(key){
   return exp !== undefined && Date.now() < exp;
 }
 let checkedFilter = 'all'; // 'all' | 'checked' | 'unchecked' — Display tab only
-let jewelryFilter = 'all'; // 'all' | 'earring' | 'necklace' — Jewelry's Display and Storage tabs only
+let subtypeFilter = 'all'; // 'all' | SUBTYPE_NONE | a subtype — resets whenever the sidebar type changes
+const SUBTYPE_NONE = '__none__';
+// Type -> subtype choices, read from the sheet's "Subtypes" tab on every
+// refresh. To add one, add a row there; nothing in this file changes.
+let subtypeOptions = {};
 let storageSizeFilter = 'All'; // 'All' | 'XS' | ... — Storage tab only
 // Storage-tab eligibility is a per-location 1/0 flag stored in the sheet's
 // own Storage Tangle/Parkway/Bears columns (previously unused) — set the
@@ -1596,6 +1611,10 @@ async function refresh(showToast){
   if(res.ok){
     rows = res.items||[];
     typeSystemOverrides = res.typeSystems||{};
+    subtypeOptions = res.subtypes||{};
+    // Before subtypes existed this column repeated the type name. That means
+    // "not set", unless it really is one of the type's choices.
+    rows.forEach(r=>{ if(r.Size===r.Type && !(subtypeOptions[r.Type]||[]).includes(r.Size)) r.Size = ''; });
     document.getElementById('lastSync').textContent = t('synced')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     if(showToast) toast(t('refreshed'));
   }else{
@@ -1623,8 +1642,25 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;'
 function sameId(a,b){ return String(a)===String(b); } // IDs are opaque strings now (base number + letter suffix, e.g. "25a") — always compared as text, never as numbers
 
 /* ============================= GROUPING ============================= */
-// One "item" on screen = all rows sharing Name + Type + Location.
-function groupKey(r){ return r.Name+'|||'+r.Type+'|||'+r.Location; }
+// One "item" on screen = one row. The subtype (r.Size — the field kept its old
+// internal name, the sheet column is "Subtype") is part of the key so a Large
+// and a Small of the same name stay two separate items.
+function groupKey(r){ return r.Name+'|||'+r.Type+'|||'+r.Location+'|||'+(r.Size||''); }
+// The choices from the Subtypes tab, plus any value already used on an item
+// (typed straight into the sheet, or since removed from the tab), so no item
+// can ever be unreachable through the filter.
+function subtypesForType(type){
+  const list = (subtypeOptions[type]||[]).slice();
+  rows.forEach(r=>{ if(r.Type===type && r.Size && !list.includes(r.Size)) list.push(r.Size); });
+  return list;
+}
+function groupSubtype(g){ const r = Object.values(g.rows)[0]; return r ? (r.Size||'') : ''; }
+function applySubtypeFilter(groups){
+  if(subtypeFilter==='all') return groups;
+  return groups.filter(g=> subtypeFilter===SUBTYPE_NONE ? !groupSubtype(g) : groupSubtype(g)===subtypeFilter);
+}
+// What the size badges show: the subtype, or the type while none is set.
+function subtypeOrType(row){ return row.Size || row.Type; }
 function buildGroups(list){
   const map = {};
   list.forEach(r=>{
@@ -1650,16 +1686,17 @@ function isGroupChecked(g, code){
 }
 function allGroups(){ return buildGroups(rows); } // for Edit tab lookups — includes inactive items
 // Duplicate-item check for the New/Edit item forms — matches on Name +
-// Type only (not Location), case/whitespace-insensitive, against every
+// Type + Subtype (not Location), case/whitespace-insensitive, against every
 // item including inactive ones. excludeKey skips the item being edited
 // itself, so editing an item without changing its name/type doesn't flag
 // itself as a duplicate of itself.
-function findDuplicateItemGroup(name, type, excludeKey){
+function findDuplicateItemGroup(name, type, excludeKey, subtype){
   const normName = name.trim().toLowerCase();
   return allGroups().find(g =>
     g.key !== excludeKey &&
     String(g.name).trim().toLowerCase() === normName &&
-    g.type === type
+    g.type === type &&
+    groupSubtype(g) === (subtype||'')
   ) || null;
 }
 function editFilteredRows(){
@@ -1875,10 +1912,12 @@ function render(){
     ? Array.from(new Set(list.filter(r=>matchesFilters({type:r.Type, location:r.Location})).map(r=>Number(r.Price||0)).filter(p=>p>0))).sort((a,b)=>a-b)
     : [];
 
+  const subtypeFilterRow = (currentTab==='edit' || currentTab==='display') ? subtypeFilterHtml() : ''; // also drops a filter that no longer applies
+  groups = applySubtypeFilter(groups);
   main.innerHTML = `
     <div class="toolbar-top">
-      ${currentTab==='edit' ? editFilterChipsHtml() : ''}
-      ${currentTab==='display' ? (categoryFilter==='Jewelry' ? jewelryFilterChipsHtml() : (usesPriceFilter(categoryFilter) ? requestFilterChipsHtml(displayPriceValues) : checkedFilterChipsHtml())) : ''}
+      ${currentTab==='edit' ? editFilterChipsHtml() + subtypeFilterRow : ''}
+      ${currentTab==='display' ? (categoryFilter==='Jewelry' ? subtypeFilterRow : (usesPriceFilter(categoryFilter) ? requestFilterChipsHtml(displayPriceValues) : checkedFilterChipsHtml())) : ''}
       ${currentTab==='display' && categoryFilter!=='Jewelry' ? systemToggleHtml() : ''}
       <div class="scale-ctrl"><button class="scale-btn" onclick="adjustScale(1)">−</button><button class="scale-btn" onclick="adjustScale(-1)">+</button></div>
     </div>
@@ -1893,7 +1932,7 @@ function render(){
 
   if(currentTab==='display'){
     if(categoryFilter==='Jewelry'){
-      if(jewelryFilter!=='all') groups = groups.filter(g=>Object.values(g.rows).some(r=>r.Size.toLowerCase()===jewelryFilter));
+      // already filtered by subtype above
     }else if(usesPriceFilter(categoryFilter)){
       if(requestFilter==='price' && requestPriceFilter!=null){
         groups = groups.filter(g=>Object.values(g.rows).some(r=>Number(r.Price||0)===requestPriceFilter));
@@ -1954,24 +1993,26 @@ function toggleCheckedFilterButton(){
   render();
 }
 function setStorageSizeFilter(v){ storageSizeFilter=v; render(); }
-// Jewelry's own filter, used on both its Display and Storage tabs: an
-// "All" chip plus a single toggle button that swaps between "Earring" and
-// "Necklace" text — same space-saving idea as the checkmark toggle above,
-// just labeled instead of icon-only since there's no obvious icon for
-// either. Off (All selected) looks like a normal unselected chip.
-function jewelryFilterChipsHtml(){
-  const stateClass = jewelryFilter==='necklace' ? ' filter-checked' : jewelryFilter==='earring' ? ' filter-unchecked' : '';
-  const label = jewelryFilter==='necklace' ? t('necklaceLabel') : t('earringLabel');
+// Subtype filter: an "All" chip plus a dropdown of this type's subtypes.
+// "Not set" is offered only while some item still has no subtype. Hidden
+// entirely for a type with no subtypes yet.
+function subtypeFilterHtml(){
+  const type = categoryFilter, opts = subtypesForType(type);
+  if(opts.length===0){ subtypeFilter = 'all'; return ''; }
+  const hasUnset = rows.some(r=>r.Type===type && !r.Size);
+  if(subtypeFilter!=='all' && subtypeFilter!==SUBTYPE_NONE && !opts.includes(subtypeFilter)) subtypeFilter = 'all';
+  if(subtypeFilter===SUBTYPE_NONE && !hasUnset) subtypeFilter = 'all';
+  const on = subtypeFilter!=='all';
   return `<div class="chiprow">
-    <div class="chip storage-all-chip ${jewelryFilter==='all'?'on':''}" onclick="setJewelryFilter('all')">${t('filterAll')}</div>
-    <div class="chip jewelry-toggle-chip${stateClass}" onclick="toggleJewelryFilterButton()">${label}</div>
+    <div class="chip storage-all-chip ${on?'':'on'}" onclick="setSubtypeFilter('all')">${t('filterAll')}</div>
+    <select id="subtypeFilterSelect" class="chip request-price-select${on?' on':''}" onchange="setSubtypeFilter(this.value||'all')">
+      <option value="" ${on?'':'selected'}>${t('fieldSubtype')}</option>
+      ${opts.map(o=>`<option value="${esc(o)}" ${subtypeFilter===o?'selected':''}>${esc(o)}</option>`).join('')}
+      ${hasUnset?`<option value="${SUBTYPE_NONE}" ${subtypeFilter===SUBTYPE_NONE?'selected':''}>${t('subtypeNotSet')}</option>`:''}
+    </select>
   </div>`;
 }
-function setJewelryFilter(v){ jewelryFilter=v; render(); }
-function toggleJewelryFilterButton(){
-  jewelryFilter = jewelryFilter==='earring' ? 'necklace' : 'earring';
-  render();
-}
+function setSubtypeFilter(v){ subtypeFilter = v; render(); }
 
 /* ============================= REQUEST TAB (Hoodie category) ============================= */
 function onRequestPriceSelectChange(el){
@@ -2024,6 +2065,7 @@ function requestCardHtml(g){
     <div class="card${inactive?' inactive-card':''}${requested?' requested-tint':''}${pending?' card-pending':''}" data-group-key="${esc(g.key)}" ${pending?'':`onclick="${clickHandler}"`}>
       <div class="photo">${photo}</div>
       ${priceBadge}
+      ${groupSubtype(g)&&g.type!=='Jewelry'?`<div class="subtype-badge">${esc(groupSubtype(g))}</div>`:''}
       ${sizeBadge}
       ${locBadge}
       ${inactive?'<div class="loc-tag" style="left:auto;right:6px;top:auto;bottom:34px;background:rgba(174,66,57,0.85);">OFF</div>':''}
@@ -2069,17 +2111,18 @@ function renderRequestTab(main, list){
   // DEFAULT/identity though — e.g. a Men item currently toggled to Direct
   // still filters by checked/unchecked here, not Price. Every single-row
   // type (Magnet, Keychain, ...) is always Direct (no toggle exists for
-  // them) and is its own sidebar tab, so it shows no filter row at all.
+  // them) and shows the subtype filter.
   const catLocFiltered = list.filter(r=>matchesFilters({type:r.Type, location:r.Location}));
   const priceValues = Array.from(new Set(
     catLocFiltered.map(r=>Number(r.Price||0)).filter(p=>p>0)
   )).sort((a,b)=>a-b);
 
   let groups = buildGroups(list).filter(g=>matchesFilters(g));
-  const usesSubtypeFilterUI = isSingleRowType(categoryFilter); // no filter row, no Direct/Indirect toggle
+  const usesSubtypeFilterUI = isSingleRowType(categoryFilter); // subtype filter, no Direct/Indirect toggle
   const priceFilterActive = !usesSubtypeFilterUI && usesPriceFilter(categoryFilter);
+  const subtypeFilterRow = usesSubtypeFilterUI ? subtypeFilterHtml() : '';
   if(usesSubtypeFilterUI){
-    // nothing to filter — the sidebar tab already is the subtype
+    groups = applySubtypeFilter(groups);
   }else if(priceFilterActive){
     if(requestFilter==='price' && requestPriceFilter!=null){
       groups = buildPriceScopedGroups(groups, requestPriceFilter);
@@ -2091,7 +2134,7 @@ function renderRequestTab(main, list){
 
   main.innerHTML = `
     <div class="toolbar-top">
-      ${usesSubtypeFilterUI ? '' : (priceFilterActive ? requestFilterChipsHtml(priceValues) : checkedFilterChipsHtml())}
+      ${usesSubtypeFilterUI ? subtypeFilterRow : (priceFilterActive ? requestFilterChipsHtml(priceValues) : checkedFilterChipsHtml())}
       ${usesSubtypeFilterUI ? '' : systemToggleHtml()}
       <div class="scale-ctrl"><button class="scale-btn" onclick="adjustScale(1)">−</button><button class="scale-btn" onclick="adjustScale(-1)">+</button></div>
     </div>
@@ -2211,6 +2254,7 @@ function cardHtml(g){
     <div class="card${inactive?' inactive-card':''}${checked?' session-checked':''}${requested?' requested-tint':''}${pending?' card-pending':''}" data-group-key="${esc(g.key)}"${jiggleStyle} ${(pending||inReorderMode)?'':`onclick="openGroup('${escJs(g.key)}')"`}>
       <div class="photo">${photo}</div>
       <div class="status-dot ${status}"></div>
+      ${currentTab==='edit'&&groupSubtype(g)&&g.type!=='Jewelry'?`<div class="subtype-badge">${esc(groupSubtype(g))}</div>`:''}
       ${locBadge}
       ${inactive?'<div class="loc-tag" style="left:auto;right:6px;top:auto;bottom:34px;background:rgba(174,66,57,0.85);">OFF</div>':''}
       <div class="cap">${esc(g.name)}</div>
@@ -2226,7 +2270,7 @@ function storageCardHtml(row){
   return `
     <div class="card storage-card${pending?' card-pending':''}" data-card-key="${esc(row.ID)}" style="border-color:${color}; box-shadow:0 0 0 3px ${color}55;" ${pending?'':`onclick="openStorageItem('${escJs(row.ID)}')"`}>
       <div class="photo" style="background:${color}33;">${photo}</div>
-      <div class="size-badge" style="background:${color}CC;">${esc(SIZE_SHORT_LABEL[row.Size]||row.Size)}</div>
+      <div class="size-badge" style="background:${color}CC;">${esc(subtypeOrType(row))}</div>
       <div class="qty-badge">${need}</div>
       ${locationFilter==='All' ? `<div class="loc-tag">${esc(row.Location)}</div>` : ''}
       <div class="cap">${esc(row.Name)}</div>
@@ -2319,6 +2363,7 @@ function setCategory(c){
   const wasHoodie = isDirectSystem(categoryFilter); // read BEFORE clearing — reflects what was actually showing for the type we're leaving
   clearTypeSystemOverride(categoryFilter); // leaving this Type — its Direct/Indirect override resets to default
   const isHoodie = isDirectSystem(c); // the new Type's own default (any override on it should already be clear from a prior visit)
+  if(c!==categoryFilter) subtypeFilter = 'all';
   categoryFilter = c;
   if(c==='Jewelry' && (currentTab==='request' || currentTab==='resupply')){
     // Jewelry never has a Request or Resupply tab at all — land on Display instead of a tab that won't exist in its nav.
@@ -2501,7 +2546,7 @@ function openJewelryDisplayCheck(key){
   openSheetHtml(`
     <div style="margin-bottom:4px; padding-right:50px;">
       <h2 style="margin:0 0 1px 0;">${esc(g.name)}</h2>
-      <div class="desc" style="margin:0;">${esc(row.Size)} · ${t('jewelryItemCountLabel')} <b>${esc(LOC_NAME_BY_CODE[locationFilter])}</b></div>
+      <div class="desc" style="margin:0;">${esc(subtypeOrType(row))} · ${t('jewelryItemCountLabel')} <b>${esc(LOC_NAME_BY_CODE[locationFilter])}</b></div>
     </div>
     <div class="detail-wrap">
       <div class="detail-photo">${g.photo?`<img src="${esc(g.photo)}">`:''}</div>
@@ -2848,7 +2893,7 @@ function openSingleRequestCheck(key){
   openSheetHtml(`
     <div style="margin-bottom:4px; padding-right:50px;">
       <h2 style="margin:0 0 1px 0;">${esc(g.name)}</h2>
-      <div class="desc" style="margin:0;">${esc(g.type)} · ${esc(g.location)} · ${t('requestingLabel')} <b>${esc(LOC_NAME_BY_CODE[locationFilter])}</b></div>
+      <div class="desc" style="margin:0;">${esc(g.type)}${row.Size?' · '+esc(row.Size):''} · ${esc(g.location)} · ${t('requestingLabel')} <b>${esc(LOC_NAME_BY_CODE[locationFilter])}</b></div>
     </div>
     <div class="detail-wrap">
       <div class="detail-photo">${g.photo?`<img src="${esc(g.photo)}">`:''}</div>
@@ -2947,7 +2992,7 @@ function openWarehouseItem(key){
   warehouseDraftGroupKey = key;
   // One-row items (no clothing sizes) get a single big-number counter
   // instead of the XS-3XL grid, which would have nothing to show for them.
-  if(!SIZES.some(sz=>g.rows[sz])){
+  if(isSingleRowType(g.type) || g.type==='Jewelry' || !SIZES.some(sz=>g.rows[sz])){
     const only = Object.values(g.rows)[0];
     if(!only) return;
     warehouseDraft = { [only.ID]: { current: Number(only.Warehouse||0), size: only.Size } };
@@ -3390,12 +3435,13 @@ function renderJewelryStorageGrid(main, list){
   });
 
   let groups = buildGroups(list).filter(g=>matchesFilters(g, true));
-  if(jewelryFilter!=='all') groups = groups.filter(g=>Object.values(g.rows).some(r=>r.Size.toLowerCase()===jewelryFilter));
+  const subtypeFilterRow = subtypeFilterHtml();
+  groups = applySubtypeFilter(groups);
   groups = sortJewelryBySeverity(groups);
 
   main.innerHTML = `
     <div class="toolbar-top">
-      ${jewelryFilterChipsHtml()}
+      ${subtypeFilterRow}
       <div class="scale-ctrl">
         <button class="scale-btn" onclick="adjustScale(1)">−</button>
         <button class="scale-btn" onclick="adjustScale(-1)">+</button>
@@ -3458,7 +3504,7 @@ function openJewelryDistItem(key){
   const valueBoxCls = severity ? ` jewelry-value-${severity}` : '';
   openSheetHtml(`
     <h2 style="margin:0 0 2px;">${esc(g.name)}</h2>
-    <div class="desc" style="margin:0 0 12px;">${esc(row.Size)}</div>
+    <div class="desc" style="margin:0 0 12px;">${esc(subtypeOrType(row))}</div>
     <div class="onhold-photo-full">${photo}</div>
     <div class="onhold-resolve-cols">
       ${['T','P','B'].map(code=>`
@@ -3568,7 +3614,7 @@ function resupplyCardHtml(row, code, field){
   return `
     <div class="card resupply-card${pending?' card-pending':''}" data-card-key="${esc(row.ID)}_${code}" style="border-color:${color}; box-shadow:0 0 0 3px ${color}55;" ${pending?'':`onclick="openResupplyItem('${escJs(row.ID)}','${code}')"`}>
       <div class="photo">${photo}</div>
-      <div class="size-badge" style="background:${color}CC;">${esc(SIZE_SHORT_LABEL[row.Size]||row.Size)}</div>
+      <div class="size-badge" style="background:${color}CC;">${esc(subtypeOrType(row))}</div>
       <div class="qty-badge">${qty}</div>
       <div class="cap">${esc(row.Name)}</div>
       ${actionSpinnerHtml(row.ID)}
@@ -3585,7 +3631,7 @@ function onHoldCardHtml(row){
   return `
     <div class="card resupply-card${pending?' card-pending':''}" data-card-key="onhold_${esc(row.ID)}" style="border-color:${color}; box-shadow:0 0 0 3px ${color}55;" ${pending?'':`onclick="openOnHoldItem('${escJs(row.ID)}')"`}>
       <div class="photo">${photo}</div>
-      <div class="size-badge" style="background:${color}CC;">${esc(SIZE_SHORT_LABEL[row.Size]||row.Size)}</div>
+      <div class="size-badge" style="background:${color}CC;">${esc(subtypeOrType(row))}</div>
       <div class="qty-badge">${onHold}</div>
       <div class="cap">${esc(row.Name)}</div>
       ${actionSpinnerHtml(row.ID)}
@@ -3742,7 +3788,7 @@ function openOnHoldItem(id){
     <div class="onhold-resolve-cols">
       <div class="onhold-col onhold-size-col">
         <div class="onhold-col-label" style="visibility:hidden;">T</div>
-        <div class="onhold-size-badge" style="font-size:${onHoldBadgeFontSize(row.Size)};">${esc(SIZE_SHORT_LABEL[row.Size]||row.Size)}</div>
+        <div class="onhold-size-badge" style="font-size:${onHoldBadgeFontSize(subtypeOrType(row))};">${esc(subtypeOrType(row))}</div>
       </div>
       ${['T','P','B'].map(code=>`
         <div class="onhold-col">
@@ -3853,12 +3899,12 @@ function openResupplyItem(id, code){
   const photo = row.Photo ? `<img src="${esc(row.Photo)}">` : '';
   openSheetHtml(`
     <div class="resupply-edit-name">${esc(row.Name)}</div>
-    <div class="resupply-edit-meta">${esc(LOC_NAME_BY_CODE[code])}: ${esc(row.Type)} · ${esc(SIZE_FULL_NAMES[row.Size]||row.Size)}</div>
+    <div class="resupply-edit-meta">${esc(LOC_NAME_BY_CODE[code])}: ${esc(row.Type)}${row.Size?' · '+esc(row.Size):''}</div>
     <div class="resupply-edit-photo">${photo}</div>
     <div class="resupply-edit-nh-grid">
       <div class="resupply-edit-nh-label" style="grid-column:span 2;">${t('need')}</div>
       <div class="resupply-edit-nh-label resupply-edit-hold-label">${t('hold')}</div>
-      <div class="resupply-edit-nh-box" style="font-size:${onHoldBadgeFontSize(row.Size)};">${esc(SIZE_SHORT_LABEL[row.Size]||row.Size)}</div>
+      <div class="resupply-edit-nh-box" style="font-size:${onHoldBadgeFontSize(subtypeOrType(row))};">${esc(subtypeOrType(row))}</div>
       <div class="resupply-edit-nh-box">${requiredQty}</div>
       <div class="resupply-edit-nh-box resupply-edit-hold-box" id="onHoldNum">${formatHoldDisplay(onHoldPreview)}</div>
     </div>
@@ -3985,14 +4031,14 @@ function openStorageItem(id){
     <div class="restock-popup">
       <div class="restock-photo-col">
         <div class="restock-name-label">${esc(row.Name)}</div>
-        <div class="restock-meta-label">${esc(LOC_NAME_BY_CODE[locationFilter])}: ${esc(row.Type)} · ${esc(SIZE_FULL_NAMES[row.Size]||row.Size)}</div>
+        <div class="restock-meta-label">${esc(LOC_NAME_BY_CODE[locationFilter])}: ${esc(row.Type)}${row.Size?' · '+esc(row.Size):''}</div>
         <div class="restock-photo">${photo}</div>
       </div>
       <div class="restock-info-col">
         <div class="restock-need-block">
           <div class="restock-section-label need-label">${t('need')}</div>
           <div class="restock-need-numbers">
-            <span class="restock-need-size">${esc(SIZE_SHORT_LABEL[row.Size]||row.Size)}</span>
+            <span class="restock-need-size">${esc(subtypeOrType(row))}</span>
             <span class="restock-need-num">${need}</span>
           </div>
         </div>
@@ -4106,45 +4152,36 @@ function hoodieSizesFieldHtml(idPrefix, price, selectedSizes){
     </div>
   `;
 }
-// Swaps the sizes section between the regular per-location Min Count UI
-// and the Hoodie Price+size-toggle UI, live, as soon as Hoodie is picked
-// in the Type dropdown — reads whatever locations are currently checked
-// so the regular path still works correctly if the user switches back.
-function jewelryStyleFieldHtml(formPrefix, selectedStyle){
-  const style = selectedStyle === 'Necklace' ? 'Necklace' : 'Earring';
-  return `
-    <label>${t('fieldJewelryStyle')}</label>
-    <div class="chiprow">
-      <div class="chip ${style==='Earring'?'on':''}" data-jewelry-style="Earring" onclick="selectJewelryStyle('${formPrefix}','Earring')">${t('earringLabel')}</div>
-      <div class="chip ${style==='Necklace'?'on':''}" data-jewelry-style="Necklace" onclick="selectJewelryStyle('${formPrefix}','Necklace')">${t('necklaceLabel')}</div>
-    </div>
-    <input type="hidden" id="${formPrefix}JewelryStyle" value="${style}">
-  `;
+// Subtype dropdown in the New/Edit forms, between Name/Type and Location.
+// Hidden while the chosen type has no subtypes.
+function subtypeOptionsHtml(type, selected){
+  return `<option value="">${t('subtypeNotSet')}</option>` +
+    subtypesForType(type).map(o=>`<option value="${esc(o)}" ${o===selected?'selected':''}>${esc(o)}</option>`).join('');
 }
-// Earring/Necklace is a single mutually-exclusive choice, not a
-// multi-select like Hoodie's size toggles — clicking one always
-// deselects the other, since a Jewelry item is always exactly one row.
-function selectJewelryStyle(formPrefix, style){
-  const container = document.getElementById(formPrefix+'SizesSection');
-  if(!container) return;
-  container.querySelectorAll('[data-jewelry-style]').forEach(el=>{
-    el.classList.toggle('on', el.dataset.jewelryStyle===style);
-  });
-  const hidden = document.getElementById(formPrefix+'JewelryStyle');
-  if(hidden) hidden.value = style;
+function subtypeFieldHtml(formPrefix, type, selected){
+  const show = !!type && subtypesForType(type).length>0;
+  return `<div class="field subtype-field" id="${formPrefix}SubtypeField" style="${show?'':'display:none;'}">
+          <label>${t('fieldSubtype')}</label>
+          <select id="${formPrefix}Subtype">${subtypeOptionsHtml(type, selected)}</select>
+        </div>`;
 }
-// Swaps the sizes section as soon as the Type dropdown changes: Jewelry
-// gets its Earring/Necklace toggle, and every single-row type (Magnet,
-// Keychain, ...) gets no sizes section at all — the type itself is the
-// only choice. Both are checked BEFORE the generic isDirectSystem(typeVal)
-// branch, since the single-row types are also Direct-system.
+function readSubtype(formPrefix, type){
+  const el = document.getElementById(formPrefix+'Subtype');
+  return el && subtypesForType(type).includes(el.value) ? el.value : '';
+}
+// Refreshes the subtype choices as soon as the Type dropdown changes. No
+// souvenir type has a sizes section, so that part of the form stays empty.
 function onItemTypeChange(formPrefix){
   const typeVal = document.getElementById(formPrefix+'Type').value;
+  const subField = document.getElementById(formPrefix+'SubtypeField');
+  const subSelect = document.getElementById(formPrefix+'Subtype');
+  if(subField && subSelect){
+    subSelect.innerHTML = subtypeOptionsHtml(typeVal, subSelect.value); // keeps the choice if the new type has it too
+    subField.style.display = subtypesForType(typeVal).length>0 ? '' : 'none';
+  }
   const container = document.getElementById(formPrefix+'SizesSection');
   if(!container) return;
-  if(typeVal==='Jewelry'){
-    container.innerHTML = jewelryStyleFieldHtml(formPrefix, 'Earring');
-  }else if(isSingleRowType(typeVal)){
+  if(typeVal==='Jewelry' || isSingleRowType(typeVal)){
     container.innerHTML = '';
   }else if(isDirectSystem(typeVal)){
     container.innerHTML = hoodieSizesFieldHtml(formPrefix+'Hoodie', 0, []);
@@ -4241,6 +4278,7 @@ function openNewItemForm(){
             </select>
           </div>
         </div>
+        ${subtypeFieldHtml('new', '', '')}
         <div class="field">
           <label>${t('fieldLocation')}</label>
           <div class="loc-picker" id="newLocPicker" style="flex-direction:row;">
@@ -4277,18 +4315,15 @@ async function submitNewItem(){
   if(!enteredName){ toast(t('enterName')); return; }
   if(!type){ toast(t('chooseType')); return; }
   const name = prefixedItemName(enteredName, type);
-  const duplicate = findDuplicateItemGroup(name, type, null);
+  const duplicate = findDuplicateItemGroup(name, type, null, readSubtype('new', type));
   if(duplicate){ toast(t('duplicateItemError'), true); return; }
   const locCodes = Array.from(document.querySelectorAll('#newLocPicker .loc-row.on')).map(el=>el.dataset.code);
   if(locCodes.length===0){ toast(t('pickLocation')); return; }
   const location = LOCS.filter(l=>locCodes.includes(l.code)).map(l=>l.code).join('');
 
   const body = { action:'saveItem', matchIds:[], name, type, location };
-  if(type==='Jewelry'){
-    const styleEl = document.getElementById('newJewelryStyle');
-    body.jewelryStyle = styleEl ? styleEl.value : 'Earring';
-  }else if(isSingleRowType(type)){
-    // nothing extra to send — the backend stores the type itself in Size
+  if(type==='Jewelry' || isSingleRowType(type)){
+    body.subtype = readSubtype('new', type);
   }else if(isDirectSystem(type)){
     const priceEl = document.getElementById('newHoodiePrice');
     const hoodiePrice = priceEl ? Number(priceEl.value||0) : 0;
@@ -4647,9 +4682,16 @@ async function onDragEnd(e){
   cardEl.removeEventListener('pointermove', onDragMove);
   cardEl.removeEventListener('pointerup', onDragEnd);
   cardEl.removeEventListener('pointercancel', onDragEnd);
-  const { orderedKeys } = dragReorder;
+  const visibleKeys = dragReorder.orderedKeys;
   const code = locationFilter;
   dragReorder = null;
+  // With a filter on, only some of this type's cards were on screen. Put the
+  // new order into the slots those cards already held in the full list, so
+  // the hidden ones keep their places instead of being mixed up.
+  const visible = new Set(visibleKeys);
+  let nextVisible = 0;
+  const orderedKeys = applyCustomOrder(buildGroups(rows).filter(g=>matchesFilters(g, true)), code)
+    .map(g=> visible.has(g.key) ? visibleKeys[nextVisible++] : g.key);
 
   // Commit: assign fresh sequential order values (spaced by 10, leaving
   // room to slot new items in later without renumbering everything) to
@@ -4785,10 +4827,7 @@ function openEditGroup(key){
       if(Number(r.Active)===1) hoodieSelectedSizes.push(sz);
     });
   }
-  const currentJewelryStyle = isJewelryItem ? (Object.values(g.rows)[0] ? Object.values(g.rows)[0].Size : 'Earring') : 'Earring';
-  const sizesSectionHtml = isJewelryItem
-    ? jewelryStyleFieldHtml('edit', currentJewelryStyle)
-    : isSingleRowItem
+  const sizesSectionHtml = (isJewelryItem || isSingleRowItem)
     ? ''
     : isHoodieItem
     ? hoodieSizesFieldHtml('editHoodie', hoodiePrice, hoodieSelectedSizes)
@@ -4812,6 +4851,7 @@ function openEditGroup(key){
             </select>
           </div>
         </div>
+        ${subtypeFieldHtml('edit', g.type, groupSubtype(g))}
         <div class="field">
           <label>${t('fieldLocation')}</label>
           <div class="loc-picker" id="editLocPicker" style="flex-direction:row;">
@@ -4840,7 +4880,7 @@ async function submitEditGroup(){
   if(!g) return;
   const name = document.getElementById('editName').value.trim();
   const type = document.getElementById('editType').value.trim();
-  const duplicate = findDuplicateItemGroup(name, type, editingGroupKey);
+  const duplicate = findDuplicateItemGroup(name, type, editingGroupKey, readSubtype('edit', type));
   if(duplicate){ toast(t('duplicateItemError'), true); return; }
   const matchIds = Object.values(g.rows).map(r=>r.ID);
   pushUndoSnapshot(matchIds);
@@ -4848,11 +4888,8 @@ async function submitEditGroup(){
   const location = LOCS.filter(l=>locCodes.includes(l.code)).map(l=>l.code).join('');
 
   const body = { action:'saveItem', matchIds, name, type, location };
-  if(type==='Jewelry'){
-    const styleEl = document.getElementById('editJewelryStyle');
-    body.jewelryStyle = styleEl ? styleEl.value : 'Earring';
-  }else if(isSingleRowType(type)){
-    // nothing extra to send — the backend stores the type itself in Size
+  if(type==='Jewelry' || isSingleRowType(type)){
+    body.subtype = readSubtype('edit', type);
   }else if(isDirectSystem(type)){
     const priceEl = document.getElementById('editHoodiePrice');
     const hoodiePrice = priceEl ? Number(priceEl.value||0) : 0;
@@ -5050,7 +5087,7 @@ function applyReorderModeToggle(){
         el.removeAttribute('onclick'); // tapping shouldn't open the item while reorder mode is on — only dragging should work
       }else{
         el.style.animationDelay = '';
-        el.setAttribute('onclick', "openGroup('" + esc(el.dataset.groupKey) + "')"); // matches cardHtml()'s own onclick exactly
+        el.setAttribute('onclick', 'openGroup(' + JSON.stringify(el.dataset.groupKey) + ')'); // matches cardHtml()'s own onclick exactly
       }
     });
   }
